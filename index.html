@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversor ESCOLA → FORMATADO</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 30px 16px; }
+  h1 { color: #1a3a5c; font-size: 1.5rem; margin-bottom: 6px; text-align: center; }
+  .subtitle { color: #5a7a99; font-size: 0.9rem; margin-bottom: 28px; text-align: center; }
+  .card { background: white; border-radius: 14px; padding: 28px; width: 100%; max-width: 640px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); margin-bottom: 20px; }
+  .card h2 { font-size: 1rem; color: #1a3a5c; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .drop-zone {
+    border: 2px dashed #b0c8e0;
+    border-radius: 10px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #f7fbff;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: #2e6da4; background: #eaf4ff; }
+  .drop-zone .icon { font-size: 2.5rem; margin-bottom: 10px; }
+  .drop-zone p { color: #5a7a99; font-size: 0.9rem; }
+  .drop-zone .filename { color: #1a7a3f; font-weight: 600; margin-top: 8px; font-size: 0.95rem; }
+  input[type=file] { display: none; }
+
+  .field-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  label { font-size: 0.85rem; color: #3a5a7a; font-weight: 600; }
+  input[type=number], input[type=text] {
+    border: 1.5px solid #c8daea;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.95rem;
+    color: #1a3a5c;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: #2e6da4; }
+  select {
+    border: 1.5px solid #c8daea;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.95rem;
+    color: #1a3a5c;
+    width: 100%;
+    outline: none;
+    background: white;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%235a7a99' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+  select:focus { border-color: #2e6da4; }
+  .rede-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 10px 14px;
+    background: #f0f7ff;
+    border-radius: 8px;
+    border: 1px solid #c8daea;
+    font-size: 0.85rem;
+    color: #2e6da4;
+    font-weight: 600;
+  }
+  .rede-preview .rede-icon { font-size: 1.4rem; }
+  .help { font-size: 0.78rem; color: #8aaacc; margin-top: 2px; }
+
+  .btn {
+    display: block; width: 100%; padding: 13px;
+    background: linear-gradient(135deg, #2e6da4, #1a4a7a);
+    color: white; border: none; border-radius: 10px;
+    font-size: 1rem; font-weight: 600; cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 8px;
+  }
+  .btn:hover { opacity: 0.92; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { background: #a0b8cc; cursor: not-allowed; }
+
+  .log-box {
+    background: #f0f7ff;
+    border: 1px solid #cde;
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 0.82rem;
+    color: #2a4a6a;
+    max-height: 200px;
+    overflow-y: auto;
+    line-height: 1.6;
+    display: none;
+  }
+  .log-box.visible { display: block; }
+  .log-ok { color: #1a7a3f; }
+  .log-warn { color: #9a6000; }
+  .log-info { color: #2e6da4; }
+
+  .result-card { background: #e8f5ee; border: 1.5px solid #7bc99a; border-radius: 14px; padding: 20px; text-align: center; display: none; }
+  .result-card.visible { display: block; }
+  .result-card .big { font-size: 1.2rem; font-weight: 700; color: #1a5a3a; margin-bottom: 8px; }
+  .result-card .sub { font-size: 0.87rem; color: #3a7a5a; margin-bottom: 16px; }
+  .dl-btn {
+    display: inline-block; padding: 11px 28px;
+    background: linear-gradient(135deg, #1a7a3f, #0f5a2f);
+    color: white; border-radius: 8px;
+    font-size: 0.95rem; font-weight: 600;
+    text-decoration: none; cursor: pointer;
+    border: none;
+  }
+  .dl-btn:hover { opacity: 0.88; }
+
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
+  .stat { background: white; border-radius: 8px; padding: 8px 16px; text-align: center; border: 1px solid #aad; }
+  .stat .n { font-size: 1.4rem; font-weight: 700; color: #1a3a5c; }
+  .stat .l { font-size: 0.75rem; color: #5a7a99; }
+
+  .dl-group { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .dl-btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-size: 0.92rem; font-weight: 600; text-decoration: none; cursor: pointer; border: none; text-align: center; transition: opacity 0.2s; }
+  .dl-btn:hover { opacity: 0.88; }
+  .dl-csv  { background: linear-gradient(135deg, #1a7a3f, #0f5a2f); color: white; }
+  .dl-zip  { background: linear-gradient(135deg, #2e5da4, #1a3a7a); color: white; }
+  .dl-txt  { background: linear-gradient(135deg, #7a4a1a, #5a3010); color: white; }
+  #qrStaging { position: absolute; left: -9999px; top: 0; }
+</style>
+</head>
+<body>
+
+<h1>📋 Conversor de Lista Escolar</h1>
+<p class="subtitle">Transforma ESCOLA.csv no formato com 10 alunos por linha (FORMATADO)</p>
+
+<div class="card">
+  <h2>📁 1. Carregar arquivo ESCOLA.csv</h2>
+  <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="icon">⬆️</div>
+    <p>Clique ou arraste o arquivo <strong>ESCOLA.csv</strong> aqui</p>
+    <div class="filename" id="fname"></div>
+  </div>
+  <input type="file" id="fileInput" accept=".csv">
+</div>
+
+<div class="card">
+  <h2>⚙️ 2. Configurações</h2>
+
+  <div class="field-row">
+    <label>Número inicial dos alunos provisórios</label>
+    <input type="number" id="provStart" value="77390" min="1">
+    <div class="help">Quando a última página não completa 10 alunos, preenche com números sequenciais a partir deste valor.</div>
+  </div>
+
+  <div class="field-row">
+    <label>Data de validade do cartão (exibida na página)</label>
+    <input type="text" id="validadeData" value="Validade maio 2025">
+    <div class="help">Ex: "Validade maio 2025"</div>
+  </div>
+
+  <div class="field-row">
+    <label>Data de geração (exibida como "Unidade Escolar1")</label>
+    <input type="text" id="dataGeracao" placeholder="Ex: 13/05/2026">
+    <div class="help">Deixe em branco para usar a data atual.</div>
+  </div>
+
+  <div class="field-row">
+    <label>🖼️ Rede / Logo (@Rede) — aplicado a todos os alunos reais</label>
+    <select id="redeSelect" onchange="atualizarPreviewRede()">
+      <option value="antonloalmelda.png">antonloalmelda.png</option>
+      <option value="barbalha.png">barbalha.png</option>
+      <option value="batalha.png">batalha.png</option>
+      <option value="divino.png">divino.png</option>
+      <option value="esperantina.png">esperantina.png</option>
+      <option value="lagoadobarro.png">lagoadobarro.png</option>
+      <option value="quixeramobim.png">quixeramobim.png</option>
+      <option value="sme.png">sme.png</option>
+      <option value="mobleduca.png">mobleduca.png</option>
+      <option value="rede.png">rede.png</option>
+      <option value="arralal.png">arralal.png</option>
+      <option value="seduc.png">seduc.png</option>
+      <option value="semecp.png">semecp.png</option>
+      <option value="provisoria.png">provisoria.png</option>
+      <option value="itapipoca.png">itapipoca.png</option>
+      <option value="uniao.png" selected>uniao.png</option>
+      <option value="francinopolis.png">francinopolis.png</option>
+      <option value="mourao.png">mourao.png</option>
+      <option value="paracuru.png">paracuru.png</option>
+      <option value="novooriente.png">novooriente.png</option>
+      <option value="pedro2.png">pedro2.png</option>
+      <option value="paoslandim.png">paoslandim.png</option>
+      <option value="redencao.png">redencao.png</option>
+      <option value="RFID.png">RFID.png</option>
+    </select>
+    <div class="rede-preview" id="redePreview">
+      <span class="rede-icon">🖼️</span>
+      <span id="redePreviewText">uniao.png — será usado em todos os alunos reais</span>
+    </div>
+    <div class="help">Alunos provisórios sempre usam <strong>provisoria.png</strong> automaticamente.</div>
+  </div>
+
+  <button class="btn" id="convertBtn" disabled onclick="converter()">🔄 Converter</button>
+</div>
+
+<div class="card" id="logCard" style="display:none">
+  <h2>📊 Processamento</h2>
+  <div class="stats" id="statsDiv"></div>
+  <div class="log-box visible" id="logBox"></div>
+</div>
+
+<div id="qrStaging"></div>
+
+<div class="result-card" id="resultCard">
+  <div class="big">✅ Conversão concluída!</div>
+  <div class="sub" id="resultSub"></div>
+  <div class="dl-group">
+    <button class="dl-btn dl-csv" onclick="baixarCSV()">⬇️ Baixar CSV Formatado</button>
+    <button class="dl-btn dl-zip" id="btnQR" onclick="baixarQRCodes()" style="display:none">📲 Baixar QR Codes dos Provisórios (.zip)</button>
+    <button class="dl-btn dl-txt" id="btnTXT" onclick="baixarTXT()" style="display:none">📄 Baixar Lista de Códigos Gerados (.txt)</button>
+  </div>
+</div>
+
+<script>
+let csvData = null;
+let outputCSV = null;
+let outputFilename = 'ESCOLA_FORMATADO.csv';
+let provisoriosGerados = [];  // [{num, slot, pagina}]
+
+// ── Drag & drop ──
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+let originalFilename = '';
+function loadFile(file) {
+  document.getElementById('fname').textContent = '📄 ' + file.name;
+  // Remove extensão para usar no nome de saída
+  originalFilename = file.name.replace(/\.csv$/i, '');
+  const reader = new FileReader();
+  reader.onload = ev => {
+    csvData = ev.target.result;
+    document.getElementById('convertBtn').disabled = false;
+    log('✅ Arquivo carregado: ' + file.name, 'ok');
+  };
+  reader.readAsText(file, 'latin1');
+}
+
+function log(msg, type='info') {
+  const box = document.getElementById('logBox');
+  const span = document.createElement('div');
+  span.className = type === 'ok' ? 'log-ok' : type === 'warn' ? 'log-warn' : 'log-info';
+  span.textContent = msg;
+  box.appendChild(span);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Limpeza de string com null bytes ──
+function limpaNulls(str) {
+  return str.replace(/\x00/g, '').trim();
+}
+
+// ── Parse CSV com separador ; e suporte a campos com aspas ──
+function parseCSV(text) {
+  // Remove null bytes
+  text = text.replace(/\x00/g, '');
+  const lines = text.split(/\r?\n/);
+  const header = splitCSVLine(lines[0], ';');
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const cells = splitCSVLine(line, ';');
+    const obj = {};
+    header.forEach((h, idx) => {
+      obj[h.trim()] = (cells[idx] || '').trim();
+    });
+    rows.push(obj);
+  }
+  return { header, rows };
+}
+
+function splitCSVLine(line, sep) {
+  const result = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQ = !inQ; }
+    else if (c === sep && !inQ) { result.push(cur); cur = ''; }
+    else { cur += c; }
+  }
+  result.push(cur);
+  return result;
+}
+
+// ── Formata data: remove espaços extras ──
+function fmtData(d) {
+  if (!d) return '';
+  d = d.trim();
+  // Se formato DD/MM/YYYY, limpa zeros iniciais desnecessários (como no formatado)
+  const m = d.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) {
+    const dd = parseInt(m[1]);
+    const mm = parseInt(m[2]);
+    const yy = m[3];
+    return `${dd}/${mm}/${yy}`;
+  }
+  return d;
+}
+
+function hoje() {
+  const d = new Date();
+  return `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+// ── Monta campos para um aluno real ──
+function alunoReal(row, slot, redeEscolhida) {
+  const cod = row['Codigo'] || '';
+  const nome = row['Nome'] || '';
+  const nasc = row['Nascimento'] ? row['Nascimento'].trim() : '';
+  const nascFmt = fmtData(nasc);
+  const ensino = row['Ensino'] || '';
+  const turno = row['Turno'] || '';
+  const turma = row['Turma'] || '';
+  const serie = row['Série'] || '';
+  const escola = (row['Escola'] || '').trim();
+  const ts = row['Tipo Sanguíneo'] || '';
+  const sus = row['SUS'] || '';
+  const matr = row['Matrícula'] || '';
+
+  // @FOTOS e @Matrix: cod + .jpg / cod + d.jpg
+  const fotos = cod ? cod + '.jpg' : '';
+  const matrix = cod ? cod + 'd.jpg' : '';
+  const rede = redeEscolhida || 'uniao.png';
+
+  // Inep: preserva o texto exato do CSV, remove .0 de floats, descarta 0
+  const inepRaw = (row['Inep'] || '').trim();
+  const inepNum = parseFloat(inepRaw);
+  const inepVal = (!isNaN(inepNum) && inepNum !== 0)
+    ? String(Math.round(inepNum))
+    : (inepRaw !== '0' && inepRaw !== '' ? inepRaw : '');
+
+  return {
+    [`Cod${slot}`]: cod,
+    [`N${slot}`]: nome,
+    [`Nasc${slot}`]: nasc.replace(/\s+/g,''),
+    [`Ens${slot}`]: ensino,
+    [`Trmo${slot}`]: turno,
+    [`Trma${slot}`]: turma,
+    [`Sr${slot}`]: serie,
+    [`Esc${slot}`]: escola,
+    [`Inep${slot}`]: inepVal,
+    [`TS${slot}`]: ts,
+    [`SUS${slot}`]: sus || '',
+    [`@FOTOS${slot}`]: fotos,
+    [`@Matrix${slot}`]: matrix,
+    [`@Rede${slot}`]: rede,
+    [`prov_nome${slot}`]: '',
+    [`@provisório${slot}`]: '',
+    [`ref_prov_nome${slot}`]: '',
+    [`ref_@provisório${slot}`]: '',
+    // Campos de legenda do cartão (repetidos em todos os slots a partir do slot 2)
+    [`Nome${slot}`]: '',
+    [`Unidade Escolar${slot}`]: '',
+    [`Turno${slot}`]: 'Série',
+    [`Série/Ano${slot}`]: 'Turma',
+    [`Turma${slot}`]: 'Validade maio 2025', // placeholder, será substituído
+    [`Ensino${slot}`]: 'Curso/Ensino',
+    [`Matrícula${slot}`]: 'Matrícula',
+    [`Nasc.${slot}`]: 'Data de Nasc.',
+    [`Tipo Sang.${slot}`]: 'Tipo Sang.',
+    [`Inep${slot}1`]: 'INEP',
+    [`CNS${slot}`]: 'CNS',
+  };
+}
+
+// ── Monta campos para um aluno provisório ──
+function alunoProvisorio(provNum, slot) {
+  const num = String(provNum);
+  return {
+    [`Cod${slot}`]: '',
+    [`N${slot}`]: '',
+    [`Nasc${slot}`]: '',
+    [`Ens${slot}`]: '',
+    [`Trmo${slot}`]: '',
+    [`Trma${slot}`]: '',
+    [`Sr${slot}`]: '',
+    [`Esc${slot}`]: '',
+    [`Inep${slot}`]: '',
+    [`TS${slot}`]: '',
+    [`SUS${slot}`]: '',
+    [`@FOTOS${slot}`]: '',
+    [`@Matrix${slot}`]: '',
+    [`@Rede${slot}`]: 'provisoria.png',
+    [`prov_nome${slot}`]: num,
+    [`@provisório${slot}`]: num + '.jpg',
+    [`ref_prov_nome${slot}`]: num,
+    [`ref_@provisório${slot}`]: num + '.jpg',
+    [`Nome${slot}`]: '',
+    [`Unidade Escolar${slot}`]: '',
+    [`Turno${slot}`]: '',
+    [`Série/Ano${slot}`]: '',
+    [`Turma${slot}`]: '',
+    [`Ensino${slot}`]: '',
+    [`Matrícula${slot}`]: '',
+    [`Nasc.${slot}`]: '',
+    [`Tipo Sang.${slot}`]: '',
+    [`Inep${slot}1`]: '',
+    [`CNS${slot}`]: '',
+  };
+}
+
+// ── Gera cabeçalho CSV ──
+function gerarColunas() {
+  const cols = [];
+  for (let i = 1; i <= 10; i++) {
+    cols.push(
+      `Cod${i}`, `N${i}`, `Nasc${i}`, `Ens${i}`, `Trmo${i}`, `Trma${i}`,
+      `Sr${i}`, `Esc${i}`, `Inep${i}`, `TS${i}`, `SUS${i}`,
+      `@FOTOS${i}`, `@Matrix${i}`, `@Rede${i}`,
+      `prov_nome${i}`, `@provisório${i}`, `ref_prov_nome${i}`, `ref_@provisório${i}`,
+      `Nome${i}`, `Unidade Escolar${i}`, `Turno${i}`, `Série/Ano${i}`, `Turma${i}`,
+      `Ensino${i}`, `Matrícula${i}`, `Nasc.${i}`, `Tipo Sang.${i}`, `Inep${i}1`, `CNS${i}`
+    );
+  }
+  return cols;
+}
+
+function csvEscape(val) {
+  if (val === null || val === undefined) return '';
+  const s = String(val);
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
+}
+
+// ── Conversão principal ──
+function converter() {
+  if (!csvData) return;
+
+  document.getElementById('logCard').style.display = 'block';
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('logBox').innerHTML = '';
+
+  const provStart = parseInt(document.getElementById('provStart').value) || 77390;
+  const validadeStr = document.getElementById('validadeData').value || 'Validade maio 2025';
+  const dataGer = document.getElementById('dataGeracao').value.trim() || hoje();
+  const redeEscolhida = document.getElementById('redeSelect').value || 'uniao.png';
+
+  log(`⚙️ Provisórios a partir de: ${provStart}`, 'info');
+  log(`📅 Data de geração: ${dataGer}`, 'info');
+  log(`🖼️ Rede selecionada: ${redeEscolhida}`, 'info');
+
+  const { rows } = parseCSV(csvData);
+  log(`📚 Total de alunos no CSV: ${rows.length}`, 'info');
+
+  const PAGINA = 10;
+  const totalPaginas = Math.ceil(rows.length / PAGINA);
+  log(`📄 Total de páginas (linhas de saída): ${totalPaginas}`, 'info');
+
+  const ultPagina = rows.length % PAGINA;
+  const precisaProvisorio = ultPagina !== 0;
+  const qtdProvisorio = precisaProvisorio ? PAGINA - ultPagina : 0;
+
+  if (precisaProvisorio) {
+    log(`⚠️ Última página tem ${ultPagina} aluno(s) — serão adicionados ${qtdProvisorio} provisório(s) (${provStart} a ${provStart + qtdProvisorio - 1})`, 'warn');
+  } else {
+    log(`✅ Todas as páginas completas com 10 alunos.`, 'ok');
+  }
+
+  const colunas = gerarColunas();
+  const outputRows = [];
+  let provCounter = provStart;
+
+  for (let p = 0; p < totalPaginas; p++) {
+    const pageNum = String(p + 1).padStart(4, '0');
+    const inicio = p * PAGINA;
+    const fim = Math.min(inicio + PAGINA, rows.length);
+    const pageRows = rows.slice(inicio, fim);
+
+    const outRow = {};
+
+    // Preenche alunos reais
+    for (let s = 0; s < pageRows.length; s++) {
+      const slot = s + 1;
+      const campos = alunoReal(pageRows[s], slot, redeEscolhida);
+      // Ajusta validade
+      campos[`Turma${slot}`] = validadeStr;
+      Object.assign(outRow, campos);
+    }
+
+    // Preenche provisórios se necessário
+    for (let s = pageRows.length; s < PAGINA; s++) {
+      const slot = s + 1;
+      const campos = alunoProvisorio(provCounter++, slot);
+      campos[`Turma${slot}`] = validadeStr;
+      Object.assign(outRow, campos);
+    }
+
+    // Slot 1 recebe campos de cabeçalho de página (sobrescreve Nome1, Unidade Escolar1)
+    const totalPag = String(totalPaginas).padStart(4, '0');
+    outRow[`Nome1`] = `PÁGINA ${pageNum} de ${totalPag}`;
+    outRow[`Unidade Escolar1`] = dataGer;
+    outRow[`Turno1`] = 'Série';
+    outRow[`Série/Ano1`] = 'Turma';
+    outRow[`Turma1`] = validadeStr;
+    outRow[`Ensino1`] = 'Curso/Ensino';
+    outRow[`Matrícula1`] = 'Matrícula';
+    outRow[`Nasc.1`] = 'Data de Nasc.';
+    outRow[`Tipo Sang.1`] = 'Tipo Sang.';
+    outRow[`Inep11`] = 'INEP';
+    outRow[`CNS1`] = 'CNS';
+
+    outputRows.push(outRow);
+  }
+
+  // Serializa CSV
+  const linhas = [colunas.join(',')];
+  for (const row of outputRows) {
+    const vals = colunas.map(c => csvEscape(row[c] !== undefined ? row[c] : ''));
+    linhas.push(vals.join(','));
+  }
+  outputCSV = linhas.join('\r\n');
+
+  // ── Gera nome do arquivo com timestamp ──
+  const now = new Date();
+  const hhmm = now.getHours().toString().padStart(2,'0') + now.getMinutes().toString().padStart(2,'0');
+  const dd   = now.getDate().toString().padStart(2,'0');
+  const mm   = (now.getMonth()+1).toString().padStart(2,'0');
+  const yy   = now.getFullYear().toString().slice(2);
+  const stamp = `${hhmm}-${dd}${mm}${yy}`;
+  outputFilename = `${stamp}-${originalFilename || 'ESCOLA_FORMATADO'}.csv`;
+
+  // ── Registra provisórios gerados ──
+  provisoriosGerados = [];
+  if (precisaProvisorio) {
+    for (let k = 0; k < qtdProvisorio; k++) {
+      provisoriosGerados.push(provStart + k);
+    }
+    // Atualiza campo e salva próximo código disponível
+    const proximoCod = provStart + qtdProvisorio;
+    document.getElementById('provStart').value = proximoCod;
+    localStorage.setItem('provStart', proximoCod);
+  }
+
+  log(`✅ Conversão concluída! ${outputRows.length} linha(s) gerada(s).`, 'ok');
+  log(`📁 Nome do arquivo: ${outputFilename}`, 'info');
+  if (provisoriosGerados.length > 0) {
+    log(`📲 ${provisoriosGerados.length} QR code(s) provisório(s) serão gerados.`, 'warn');
+  }
+
+  // Stats
+  document.getElementById('statsDiv').innerHTML = `
+    <div class="stat"><div class="n">${rows.length}</div><div class="l">Alunos</div></div>
+    <div class="stat"><div class="n">${totalPaginas}</div><div class="l">Páginas</div></div>
+    <div class="stat"><div class="n">${qtdProvisorio}</div><div class="l">Provisórios</div></div>
+  `;
+
+  const sub = qtdProvisorio > 0
+    ? `${rows.length} alunos reais + ${qtdProvisorio} provisório(s) (nº ${provStart}–${provStart+qtdProvisorio-1})`
+    : `${rows.length} alunos em ${totalPaginas} página(s) completa(s)`;
+  document.getElementById('resultSub').textContent = sub;
+
+  // Mostra/esconde botões extras
+  document.getElementById('btnQR').style.display  = provisoriosGerados.length > 0 ? 'block' : 'none';
+  document.getElementById('btnTXT').style.display = provisoriosGerados.length > 0 ? 'block' : 'none';
+
+  document.getElementById('resultCard').classList.add('visible');
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+function baixarCSV() {
+  if (!outputCSV) return;
+  const blob = new Blob([outputCSV], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = outputFilename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ── Gera QR codes dos provisórios e baixa como ZIP ──
+async function baixarQRCodes() {
+  if (!provisoriosGerados.length) return;
+  const btn = document.getElementById('btnQR');
+  btn.textContent = '⏳ Gerando QR codes...';
+  btn.disabled = true;
+
+  const staging = document.getElementById('qrStaging');
+  const zip = new JSZip();
+
+  for (const num of provisoriosGerados) {
+    // Cria div temporário para o QRCode
+    const div = document.createElement('div');
+    staging.appendChild(div);
+
+    await new Promise(resolve => {
+      new QRCode(div, {
+        text: String(num),
+        width: 200,
+        height: 200,
+        correctLevel: QRCode.CorrectLevel.M,
+      });
+      // QRCode gera o canvas de forma síncrona mas aguarda o próximo tick
+      setTimeout(resolve, 50);
+    });
+
+    // Extrai o canvas gerado e adiciona borda branca
+    const canvas = div.querySelector('canvas');
+    if (canvas) {
+      const border = 20;
+      const sized = 200;
+      const total = sized + border * 2;
+      const out = document.createElement('canvas');
+      out.width = total;
+      out.height = total;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, total, total);
+      ctx.drawImage(canvas, border, border, sized, sized);
+      const dataURL = out.toDataURL('image/jpeg', 0.95);
+      const base64 = dataURL.split(',')[1];
+      zip.file(`${num}.jpg`, base64, { base64: true });
+    }
+    staging.removeChild(div);
+  }
+
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const now = new Date();
+  const hhmm = now.getHours().toString().padStart(2,'0') + now.getMinutes().toString().padStart(2,'0');
+  const dd   = now.getDate().toString().padStart(2,'0');
+  const mm   = (now.getMonth()+1).toString().padStart(2,'0');
+  const yy   = now.getFullYear().toString().slice(2);
+  const stamp = `${hhmm}-${dd}${mm}${yy}`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${stamp}-QRCodes_Provisorios.zip`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  btn.textContent = '📲 Baixar QR Codes dos Provisórios (.zip)';
+  btn.disabled = false;
+}
+
+// ── Gera arquivo TXT com lista dos códigos provisórios ──
+function baixarTXT() {
+  if (!provisoriosGerados.length) return;
+  const now = new Date();
+  const hhmm = now.getHours().toString().padStart(2,'0') + now.getMinutes().toString().padStart(2,'0');
+  const dd   = now.getDate().toString().padStart(2,'0');
+  const mm   = (now.getMonth()+1).toString().padStart(2,'0');
+  const yy   = now.getFullYear().toString().slice(2);
+  const stamp = `${hhmm}-${dd}${mm}${yy}`;
+  const dataHora = `${dd}/${mm}/20${yy} às ${hhmm.slice(0,2)}:${hhmm.slice(2)}`;
+
+  const linhas = [
+    `CÓDIGOS PROVISÓRIOS GERADOS`,
+    `Arquivo de origem : ${originalFilename}.csv`,
+    `Arquivo gerado    : ${outputFilename}`,
+    `Data/Hora         : ${dataHora}`,
+    `Total de códigos  : ${provisoriosGerados.length}`,
+    ``,
+    `─────────────────────────────`,
+    ...provisoriosGerados.map((n, i) => `  ${String(i+1).padStart(2,'0')}. ${n}   →   ${n}.jpg`),
+    `─────────────────────────────`,
+    ``,
+    `Cada código corresponde a um aluno provisório`,
+    `cujo QR code foi gerado em 200×200 px (JPEG).`,
+  ];
+
+  const txt = linhas.join('\r\n');
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${stamp}-Codigos_Provisorios.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ── Inicialização ao carregar a página ──
+function inicializar() {
+  // Data atual no campo dataGeracao
+  const d = new Date();
+  const dataAtual = `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()}`;
+  const campoData = document.getElementById('dataGeracao');
+  campoData.value = dataAtual;
+  campoData.placeholder = dataAtual;
+
+  // Recupera último provStart do localStorage
+  const salvo = localStorage.getItem('provStart');
+  if (salvo) {
+    document.getElementById('provStart').value = salvo;
+  }
+}
+window.addEventListener('DOMContentLoaded', inicializar);
+
+function atualizarPreviewRede() {
+  const sel = document.getElementById('redeSelect');
+  const val = sel.value;
+  const preview = document.getElementById('redePreview');
+  const txt = document.getElementById('redePreviewText');
+
+  // Ícone temático por tipo de arquivo
+  const icones = {
+    'provisoria.png': '🔒',
+    'RFID.png': '📡',
+    'sme.png': '🏫',
+    'seduc.png': '🏛️',
+    'mobleduca.png': '📱',
+    'rede.png': '🌐',
+  };
+  const icone = icones[val] || '🖼️';
+
+  txt.textContent = `${val} — será usado em todos os alunos reais`;
+  document.querySelector('#redePreview .rede-icon').textContent = icone;
+
+  // Destaque visual se for provisoria (alerta)
+  if (val === 'provisoria.png') {
+    preview.style.background = '#fff8e8';
+    preview.style.borderColor = '#e8c44a';
+    preview.style.color = '#9a6000';
+  } else {
+    preview.style.background = '#f0f7ff';
+    preview.style.borderColor = '#c8daea';
+    preview.style.color = '#2e6da4';
+  }
+}
+</script>
+</body>
+</html>
